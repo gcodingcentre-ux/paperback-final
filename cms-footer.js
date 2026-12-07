@@ -5,9 +5,12 @@
   const esc = x => String(x == null ? "" : x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const link = (u, fb) => { u = String(u || "").trim(); return /^(#|\/|https?:\/\/|mailto:|tel:)/i.test(u) ? u : (fb || "#"); };
 
+  // keys may be exact names or regular expressions, so "Email Address", "Phone No." etc. also match
   function pickVal(m, keys) {
     for (const k of keys) {
-      if (m[k] !== undefined && String(m[k]).trim() !== "") return String(m[k]).trim();
+      if (k instanceof RegExp) {
+        for (const name in m) if (k.test(name) && m[name]) return m[name];
+      } else if (m[k] !== undefined && String(m[k]).trim() !== "") return String(m[k]).trim();
     }
     return "";
   }
@@ -19,7 +22,7 @@
       if (x && x.label) m[String(x.label).trim().toLowerCase()] = String(x.value || "").trim();
     });
 
-    const phone = pickVal(m, ["phone", "phone number", "mobile", "contact number"]);
+    const phone = pickVal(m, ["phone", /phone|mobile|contact\s*(no|number)|^call/]);
     if (phone) {
       const d = phone.replace(/\D/g, "");
       const tel = "tel:" + (phone.startsWith("+") ? "+" + d : d.length === 10 ? "+91" + d : "+" + d);
@@ -29,7 +32,7 @@
       });
     }
 
-    const wa = pickVal(m, ["whatsapp number", "whatsapp", "wa number"]);
+    const wa = pickVal(m, ["whatsapp number", /whats\s*app|^wa\b/]);
     if (wa) {
       const d = wa.replace(/\D/g, "");
       if (d) {
@@ -39,7 +42,7 @@
       }
     }
 
-    const email = pickVal(m, ["email", "e-mail", "contact email", "mail"]);
+    const email = pickVal(m, ["email", /e-?mail|^mail/]);
     if (email) {
       $$('a[href^="mailto:"]').forEach(a => {
         a.href = "mailto:" + email;
@@ -49,7 +52,7 @@
       if (topEmail) topEmail.textContent = email;
     }
 
-    const address = pickVal(m, ["address", "office address", "location"]);
+    const address = pickVal(m, ["address", /address|location/]);
     if (address) {
       const addrEl = $(".site-footer .foot-ext > div:first-child p");
       if (addrEl) addrEl.innerHTML = "PaperBack Publishers<br>" + esc(address);
@@ -61,12 +64,12 @@
       }
     }
 
-    const fb = pickVal(m, ["facebook", "fb"]);
+    const fb = pickVal(m, ["facebook", /facebook|^fb/]);
     if (fb) {
       $$('a[href*="facebook.com"]').forEach(a => { a.href = link(fb); });
     }
 
-    const ig = pickVal(m, ["instagram", "ig"]);
+    const ig = pickVal(m, ["instagram", /instagram|^ig$/]);
     if (ig) {
       $$('a[href*="instagram.com"]').forEach(a => { a.href = link(ig); });
     }
@@ -75,7 +78,7 @@
   window.pbApplySettings = applySettings;
 
   function run() {
-    fetch("/api/get-content", { cache: "no-store" })
+    fetch("/api/get-content?t=" + Date.now(), { cache: "no-store" })
       .then(r => r.ok ? r.json() : null)
       .then(d => { if (d && d.content) applySettings(d.content); })
       .catch(() => {});

@@ -131,7 +131,8 @@
   }
 
   function apply(c) {
-    [banners, offers, booksSection, authors, publishing, services, process, events, feedback, about, settings].forEach(fn => { try { fn(c); } catch (e) { console.error(fn.name, e); } });
+    [banners, offers, booksSection, authors, publishing, services, process, events, feedback, about].forEach(fn => { try { fn(c); } catch (e) { console.error(fn.name, e); } });
+    try { if (window.pbApplySettings) window.pbApplySettings(c); } catch (e) { console.error("settings", e); }
     // keep the menu links and the scroll rails working after the cards were redrawn
     const tag = (sel, ids) => $$(sel).forEach((el, i) => { if (ids[i]) el.id = ids[i]; });
     tag("#publishing .pb-card", ["pub-self", "pub-hybrid", "pub-marketing"]);
