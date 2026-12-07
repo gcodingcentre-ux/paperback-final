@@ -5,6 +5,13 @@
   const esc = x => String(x == null ? "" : x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const link = (u, fb) => { u = String(u || "").trim(); return /^(#|\/|https?:\/\/|mailto:|tel:)/i.test(u) ? u : (fb || "#"); };
 
+  function pickVal(m, keys) {
+    for (const k of keys) {
+      if (m[k] !== undefined && String(m[k]).trim() !== "") return String(m[k]).trim();
+    }
+    return "";
+  }
+
   function applySettings(c) {
     if (!c || !Array.isArray(c.settings)) return;
     const m = {};
@@ -12,17 +19,19 @@
       if (x && x.label) m[String(x.label).trim().toLowerCase()] = String(x.value || "").trim();
     });
 
-    if (m["phone"]) {
-      const d = m["phone"].replace(/\D/g, "");
-      const tel = "tel:" + (m["phone"].startsWith("+") ? "+" + d : d.length === 10 ? "+91" + d : "+" + d);
+    const phone = pickVal(m, ["phone", "phone number", "mobile", "contact number"]);
+    if (phone) {
+      const d = phone.replace(/\D/g, "");
+      const tel = "tel:" + (phone.startsWith("+") ? "+" + d : d.length === 10 ? "+91" + d : "+" + d);
       $$('a[href^="tel:"]').forEach(a => {
         a.href = tel;
-        if (!a.classList.contains("btn")) a.textContent = m["phone"];
+        if (!a.classList.contains("btn")) a.textContent = phone;
       });
     }
 
-    if (m["whatsapp number"]) {
-      const d = m["whatsapp number"].replace(/\D/g, "");
+    const wa = pickVal(m, ["whatsapp number", "whatsapp", "wa number"]);
+    if (wa) {
+      const d = wa.replace(/\D/g, "");
       if (d) {
         $$('a[href*="wa.me/"]').forEach(a => {
           a.href = a.href.replace(/wa\.me\/\d+/, "wa.me/" + d);
@@ -30,39 +39,51 @@
       }
     }
 
-    if (m["email"]) {
+    const email = pickVal(m, ["email", "e-mail", "contact email", "mail"]);
+    if (email) {
       $$('a[href^="mailto:"]').forEach(a => {
-        a.href = "mailto:" + m["email"];
-        a.textContent = m["email"];
+        a.href = "mailto:" + email;
+        a.textContent = email;
       });
-      const topEmail = $(".foot-top p");
-      if (topEmail) topEmail.textContent = m["email"];
+      const topEmail = $(".site-footer .foot-top p");
+      if (topEmail) topEmail.textContent = email;
     }
 
-    if (m["address"]) {
-      const addrEl = $(".foot-ext > div:first-child p");
-      if (addrEl) addrEl.innerHTML = "PaperBack Publishers<br>" + esc(m["address"]);
+    const address = pickVal(m, ["address", "office address", "location"]);
+    if (address) {
+      const addrEl = $(".site-footer .foot-ext > div:first-child p");
+      if (addrEl) addrEl.innerHTML = "PaperBack Publishers<br>" + esc(address);
       const policyFoot = $(".policy + .site-footer .foot-bottom span:first-child");
       if (policyFoot) {
         const yEl = policyFoot.querySelector("#y");
         const yr = yEl ? yEl.textContent : new Date().getFullYear();
-        policyFoot.innerHTML = '&copy; <span id="y">' + esc(yr) + '</span> PaperBack Publishers, ' + esc(m["address"]);
+        policyFoot.innerHTML = '&copy; <span id="y">' + esc(yr) + '</span> PaperBack Publishers, ' + esc(address);
       }
     }
 
-    if (m["facebook"]) {
-      $$('a[href*="facebook.com"]').forEach(a => { a.href = link(m["facebook"]); });
+    const fb = pickVal(m, ["facebook", "fb"]);
+    if (fb) {
+      $$('a[href*="facebook.com"]').forEach(a => { a.href = link(fb); });
     }
 
-    if (m["instagram"]) {
-      $$('a[href*="instagram.com"]').forEach(a => { a.href = link(m["instagram"]); });
+    const ig = pickVal(m, ["instagram", "ig"]);
+    if (ig) {
+      $$('a[href*="instagram.com"]').forEach(a => { a.href = link(ig); });
     }
   }
 
   window.pbApplySettings = applySettings;
 
-  fetch("/api/get-content", { cache: "no-store" })
-    .then(r => r.ok ? r.json() : null)
-    .then(d => { if (d && d.content) applySettings(d.content); })
-    .catch(() => {});
+  function run() {
+    fetch("/api/get-content", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (d && d.content) applySettings(d.content); })
+      .catch(() => {});
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", run);
+  } else {
+    run();
+  }
 })();
